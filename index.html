@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>CBT Belajar SMP Kelas 7</title>
+  <meta name="description" content="Computer Based Test - Ujian Berbasis Komputer Mandiri untuk Siswa SMP Kelas 7">
+
+  <!-- Mobile / PWA Meta -->
+  <meta name="theme-color" content="#0d1530" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f0f4ff" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="CBT SMP 7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <!-- SweetAlert2 CSS -->
+  <link rel="stylesheet" href="assets/libs/sweetalert2.min.css">
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+
+  <!-- ════════════════════════════════════════
+       PAGE 1: LANDING
+  ════════════════════════════════════════ -->
+  <div class="page active" id="page-landing">
+
+    <!-- Background Decoration -->
+    <div class="landing-bg-decor">
+      <div class="bg-orb bg-orb-1"></div>
+      <div class="bg-orb bg-orb-2"></div>
+    </div>
+
+    <div class="landing-container">
+      <div class="landing-card">
+
+        <!-- Header -->
+        <div class="landing-header">
+          <div class="landing-header-inner">
+            <div>
+              <div class="logo-circle">📚</div>
+              <h1 class="landing-title">CBT Belajar SMP Kelas 7</h1>
+              <p class="landing-subtitle">Evaluasi Mandiri · Semua Pelajaran</p>
+            </div>
+            <button class="theme-toggle-btn" title="Toggle Dark Mode">🌙</button>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div class="landing-body" id="landing-form">
+
+          <!-- Landing Tabs -->
+          <div class="landing-tabs">
+            <button type="button" class="landing-tab-btn active" id="tab-preset" onclick="App.switchLandingTab('preset')">📚 Pilih Pelajaran</button>
+            <button type="button" class="landing-tab-btn" id="tab-custom" onclick="App.switchLandingTab('custom')">📂 Unggah Excel</button>
+          </div>
+
+          <!-- Tab Content 1: Preset Subjects -->
+          <div class="tab-pane active" id="pane-preset">
+            <div class="subjects-grid" id="subjects-grid">
+              <!-- Rendered by JS -->
+            </div>
+            <div class="selected-subject-banner" id="selected-subject-banner" style="display:none">
+              Mata Pelajaran: <strong id="selected-subject-name">-</strong>
+            </div>
+          </div>
+
+          <!-- Tab Content 2: Custom Excel Uploader -->
+          <div class="tab-pane" id="pane-custom">
+            <div class="form-group">
+              <label class="form-label-custom">📂 Unggah File Soal (.xlsx)</label>
+              <div class="drop-zone" id="drop-zone">
+                <input type="file" id="file-input" accept=".xlsx,.xls">
+                <span class="drop-icon">📂</span>
+                <div class="drop-zone-text">
+                  Seret file Excel ke sini atau <strong>klik untuk memilih</strong><br>
+                  <small>Format didukung: .xlsx</small>
+                </div>
+              </div>
+              <div class="preview-card" id="file-preview"></div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Nama Peserta -->
+          <div class="form-group">
+            <label class="form-label-custom" for="peserta-name">👤 Nama Peserta</label>
+            <input
+              type="text"
+              id="peserta-name"
+              class="form-control-custom"
+              placeholder="Masukkan nama lengkap..."
+              autocomplete="off"
+              maxlength="80"
+            >
+          </div>
+
+          <!-- Mode Soal -->
+          <div class="form-group">
+            <label class="form-label-custom">⚙️ Mode Ujian</label>
+            <div class="mode-grid">
+              <label class="mode-option selected">
+                <input type="radio" name="mode" value="sequential" checked>
+                <div class="mode-dot"></div>
+                <span class="mode-label">🔢 Berurutan</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="mode" value="random">
+                <div class="mode-dot"></div>
+                <span class="mode-label">🔀 Acak Soal</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Acak Jawaban -->
+          <div class="form-group">
+            <label class="checkbox-custom">
+              <input type="checkbox" id="shuffle-answers" checked>
+              <div class="checkbox-box">
+                <span class="checkbox-box-check">✓</span>
+              </div>
+              <span class="checkbox-text">Acak pilihan jawaban (A/B/C/D)</span>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Start Button -->
+          <button class="btn-start" id="btn-start" disabled>
+            🚀 Mulai Ujian
+          </button>
+
+          <div style="text-align:center;margin-top:14px">
+            <small style="color:var(--text-muted);font-size:0.78rem">
+              ⏱ Durasi ujian: 60 menit &nbsp;|&nbsp; Auto-save aktif
+            </small>
+          </div>
+
+        </div><!-- /landing-body -->
+      </div><!-- /landing-card -->
+    </div><!-- /landing-container -->
+  </div><!-- /page-landing -->
+
+
+  <!-- ════════════════════════════════════════
+       PAGE 2: QUIZ
+  ════════════════════════════════════════ -->
+  <div class="page" id="page-quiz">
+
+    <!-- Header -->
+    <div class="quiz-header">
+      <div class="quiz-header-left">
+        <div class="quiz-logo-mini">💻</div>
+        <div class="quiz-peserta">
+          <span>Peserta</span>
+          <span id="quiz-peserta-name" class="name-val" style="font-size:0.9rem;color:var(--text-primary)">-</span>
+        </div>
+      </div>
+
+      <!-- Progress Center -->
+      <div class="quiz-header-center">
+        <span class="progress-label">Dijawab:</span>
+        <span id="progress-pct" class="progress-val">0/0</span>
+      </div>
+
+      <!-- Timer + Theme Toggle -->
+      <div class="quiz-header-right">
+        <div class="timer-wrap" id="timer-wrap">
+          <span class="timer-icon">⏱</span>
+          <span class="timer-display" id="timer-display">60:00</span>
+        </div>
+        <button class="theme-toggle-btn" title="Toggle Dark Mode">🌙</button>
+      </div>
+    </div>
+
+    <!-- Progress Bar (full width) -->
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="quiz-layout">
+
+      <!-- Left: Navigation Sidebar -->
+      <div class="nav-sidebar">
+        <div class="nav-sidebar-title">Navigasi Soal</div>
+        <div class="nav-grid" id="nav-grid"></div>
+
+        <!-- Legend -->
+        <div class="nav-legend">
+          <div class="legend-item">
+            <div class="legend-dot unanswered"></div>
+            <span>Belum dijawab</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot answered"></div>
+            <span>Sudah dijawab</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot active"></div>
+            <span>Soal aktif</span>
+          </div>
+        </div>
+
+        <!-- Progress Summary -->
+        <div class="nav-progress-summary">
+          <div class="nav-progress-count">
+            <span id="nav-answered-count">0</span>/<span id="nav-total-count">0</span>
+          </div>
+          <div class="nav-progress-label">soal terjawab</div>
+        </div>
+
+        <!-- Finish Button (sidebar) -->
+        <div style="margin-top:16px">
+          <button class="btn-finish" style="width:100%;justify-content:center" onclick="Quiz.attemptFinish()">
+            📤 Kumpulkan Ujian
+          </button>
+        </div>
+      </div><!-- /nav-sidebar -->
+
+      <!-- Right: Question Area -->
+      <div class="question-area">
+        <div class="question-card" id="question-card">
+
+          <!-- Question Number -->
+          <div class="question-number" id="q-number">Soal 1 dari 0</div>
+
+          <!-- Question Text -->
+          <div class="question-text" id="q-text">Loading soal...</div>
+
+          <!-- Options -->
+          <div class="options-list" id="q-options">
+            <!-- Rendered by JS -->
+          </div>
+
+          <!-- Navigation Buttons -->
+          <div class="quiz-nav-buttons">
+            <button class="btn-prev" id="btn-prev" onclick="Quiz.prev()">
+              ← Sebelumnya
+            </button>
+            <button class="btn-finish" onclick="Quiz.attemptFinish()">
+              📤 Selesai Ujian
+            </button>
+            <button class="btn-next" id="btn-next" onclick="Quiz.next()">
+              Selanjutnya →
+            </button>
+          </div>
+
+        </div><!-- /question-card -->
+      </div><!-- /question-area -->
+
+    </div><!-- /quiz-layout -->
+  </div><!-- /page-quiz -->
+
+
+  <!-- ════════════════════════════════════════
+       PAGE 3: RESULT
+  ════════════════════════════════════════ -->
+  <div class="page" id="page-result">
+    <div class="result-container">
+
+      <!-- Result Header -->
+      <div class="result-header">
+        <div id="score-circle" class="score-circle">
+          <div class="score-number" id="result-score">0</div>
+          <div class="score-label">NILAI</div>
+        </div>
+        <div class="result-name" id="result-name">Peserta</div>
+        <div>
+          <div id="result-status" class="result-status-badge lulus">🏆 LULUS</div>
+        </div>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="stats-grid">
+        <div class="stat-card fade-in-up" style="animation-delay:0.1s">
+          <div class="stat-card-icon">📋</div>
+          <div class="stat-card-value" id="stat-total">0</div>
+          <div class="stat-card-label">Total Soal</div>
+        </div>
+        <div class="stat-card fade-in-up" style="animation-delay:0.2s">
+          <div class="stat-card-icon">✅</div>
+          <div class="stat-card-value" id="stat-correct" style="color:var(--green-500)">0</div>
+          <div class="stat-card-label">Benar</div>
+        </div>
+        <div class="stat-card fade-in-up" style="animation-delay:0.3s">
+          <div class="stat-card-icon">❌</div>
+          <div class="stat-card-value" id="stat-wrong" style="color:var(--red-500)">0</div>
+          <div class="stat-card-label">Salah</div>
+        </div>
+        <div class="stat-card fade-in-up" style="animation-delay:0.4s">
+          <div class="stat-card-icon">⏱</div>
+          <div class="stat-card-value" id="stat-time" style="font-size:1.3rem">0:00</div>
+          <div class="stat-card-label">Waktu</div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="chart-section fade-in-up" style="animation-delay:0.5s">
+        <div class="chart-wrap">
+          <canvas id="result-chart"></canvas>
+        </div>
+        <div class="chart-legend">
+          <div style="font-size:0.9rem;font-weight:700;color:var(--text-primary);margin-bottom:8px">Distribusi Jawaban</div>
+          <div class="chart-legend-item">
+            <div class="chart-legend-dot" style="background:#22c55e"></div>
+            <span class="chart-legend-label">Benar</span>
+            <span class="chart-legend-val" id="legend-correct">0</span>
+          </div>
+          <div class="chart-legend-item">
+            <div class="chart-legend-dot" style="background:#ef4444"></div>
+            <span class="chart-legend-label">Salah</span>
+            <span class="chart-legend-val" id="legend-wrong">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Bar -->
+      <div class="export-bar">
+        <button class="btn-primary-custom" onclick="App.exportPDF()">
+          📄 Export PDF
+        </button>
+        <button class="btn-outline-custom" onclick="App.exportExcel()">
+          📊 Export Excel
+        </button>
+        <button class="btn-outline-custom" onclick="App.printResult()">
+          🖨️ Print Hasil
+        </button>
+        <button class="btn-retry" onclick="App.retryExam()">
+          🔄 Ujian Baru
+        </button>
+      </div>
+
+      <!-- Review Section -->
+      <div class="review-section fade-in-up" style="animation-delay:0.6s">
+        <div class="review-header">
+          📖 Pembahasan Soal
+        </div>
+        <div class="review-list" id="review-list">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+    </div><!-- /result-container -->
+  </div><!-- /page-result -->
+
+
+  <!-- ════════════════════════════════════════
+       SCRIPTS
+  ════════════════════════════════════════ -->
+  <script src="assets/libs/xlsx.full.min.js"></script>
+  <script src="assets/libs/sweetalert2.min.js"></script>
+  <script src="assets/libs/chart.min.js"></script>
+  <script src="assets/js/questions-data.js"></script>
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/excel-reader.js"></script>
+  <script src="assets/js/quiz.js"></script>
+  <script src="assets/js/app.js"></script>
+
+</body>
+</html>
