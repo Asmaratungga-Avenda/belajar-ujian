@@ -1,316 +1,278 @@
-/**
- * quiz.js - Core Quiz Engine for CBT System
- * Handles: state, timer, navigation, scoring, rendering
- */
-
 const Quiz = {
-  // State
   questions: [],
   answers: {},
   currentIndex: 0,
-  totalSeconds: 60 * 60, // 60 minutes
-  secondsLeft: 0,
-  timerInterval: null,
-  isFinished: false,
   startTime: null,
-  endTime: null,
-  sessionData: null,
+  deadline: null,
+  durationMinutes: 60,
+  status: 'ready',
+  settings: null,
+  fileName: '',
+  interval: null,
+  finishing: false,
 
-  /* ────────────────────────────────────────
-     INITIALIZATION
-  ──────────────────────────────────────── */
-
-  /**
-   * Start a new quiz session
-   */
-  start(questions, sessionData) {
+  start(questions, settings, fileName) {
     this.questions = questions;
     this.answers = {};
     this.currentIndex = 0;
-    this.secondsLeft = this.totalSeconds;
-    this.isFinished = false;
-    this.sessionData = sessionData;
+    this.durationMinutes = settings.durationMinutes;
+    this.settings = settings;
+    this.fileName = fileName;
     this.startTime = Date.now();
+    this.deadline = this.startTime + this.durationMinutes * 60 * 1000;
+    this.status = 'in_progress';
+    this.finishing = false;
 
-    Storage.clearSession();
-    Storage.saveSession({ ...sessionData, startTime: this.startTime });
-    Storage.saveQuestions(questions);
-    Storage.saveAnswers({});
-    Storage.saveCurrent(0);
-    Storage.saveTimer(this.secondsLeft);
-
+    const session = {
+      id: `cbt-${this.startTime}`,
+      fileName: this.fileName,
+      questions: this.questions,
+      answers: this.answers,
+      currentIndex: 0,
+      durationMinutes: this.durationMinutes,
+      startTime: this.startTime,
+      deadline: this.deadline,
+      status: this.status,
+      settings: this.settings,
+      submittedAt: null,
+    };
+    if (!Storage.saveSession(session)) {
+      Swal.fire({ icon: 'warning', title: 'Penyimpanan tidak tersedia', text: 'Ujian tetap dapat berjalan, tetapi sesi tidak dapat dipulihkan setelah refresh.' });
+    }
+    App.showPage('page-quiz');
     this._render();
     this._startTimer();
   },
 
-  /**
-   * Resume from localStorage (after browser refresh)
-   */
   resume() {
     const session = Storage.getSession();
-    const questions = Storage.getQuestions();
-    if (!session || !questions) return false;
+    if (!session || !['ready', 'in_progress'].includes(session.status)) return false;
+    this.questions = session.questions;
+    this.answers = { ...session.answers };
+    this.currentIndex = Math.max(0, Math.min(session.currentIndex || 0, this.questions.length - 1));
+    this.durationMinutes = session.durationMinutes;
+    this.startTime = session.startTime;
+    this.deadline = session.deadline;
+    this.status = session.status;
+    this.settings = session.settings;
+    this.fileName = session.fileName || '';
+    this.finishing = false;
 
-    this.questions = questions;
-    this.answers = Storage.getAnswers();
-    this.currentIndex = Storage.getCurrent();
-    this.secondsLeft = Storage.getTimer() ?? this.totalSeconds;
-    this.isFinished = false;
-    this.sessionData = session;
-    this.startTime = session.startTime || Date.now();
-
-    if (this.secondsLeft <= 0) {
+    if (this.deadline <= Date.now()) {
+      this.status = 'expired';
+      this._render();
       this._autoSubmit();
       return true;
     }
 
+    App.showPage('page-quiz');
     this._render();
     this._startTimer();
     return true;
   },
 
-  /* ────────────────────────────────────────
-     TIMER
-  ──────────────────────────────────────── */
-
   _startTimer() {
-    if (this.timerInterval) clearInterval(this.timerInterval);
-    this._updateTimerDisplay();
-
-    this.timerInterval = setInterval(() => {
-      this.secondsLeft--;
-      Storage.saveTimer(this.secondsLeft);
-      this._updateTimerDisplay();
-
-      if (this.secondsLeft <= 0) {
-        clearInterval(this.timerInterval);
-        this._autoSubmit();
-      }
-    }, 1000);
+    this._stopTimer();
+    this._tick();
+    this.interval = setInterval(() => this._tick(), 1000);
   },
 
   _stopTimer() {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
+    if (this.interval) clearInterval(this.interval);
+    this.interval = null;
+  },
+
+  _tick() {
+    const remaining = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+    this._updateTimerDisplay(remaining);
+    if (remaining <= 0) {
+      this.status = 'expired';
+      this._stopTimer();
+      this._autoSubmit();
     }
   },
 
-  _updateTimerDisplay() {
+  _remainingSeconds() {
+    return Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+  },
+
+  _updateTimerDisplay(remaining) {
     const el = document.getElementById('timer-display');
-    const wrap = document.getElementById('timer-wrap');
-    if (!el || !wrap) return;
-
-    const mins = Math.floor(this.secondsLeft / 60);
-    const secs = this.secondsLeft % 60;
-    el.textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
-
-    wrap.classList.remove('warning', 'danger');
-    if (this.secondsLeft <= 300) wrap.classList.add('danger');    // 5 min
-    else if (this.secondsLeft <= 600) wrap.classList.add('warning'); // 10 min
+    const timer = document.getElementById('timer');
+    if (!el || !timer) return;
+    const minutes = Math.floor(remaining / 60);
+    const seconds = remaining % 60;
+    el.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    timer.classList.toggle('warning', remaining <= 600 && remaining > 300);
+    timer.classList.toggle('danger', remaining <= 300);
   },
 
   _autoSubmit() {
-    this._stopTimer();
-    this.endTime = Date.now();
+    if (this.finishing) return;
     Swal.fire({
       icon: 'warning',
-      title: 'Waktu Habis!',
-      text: 'Ujian otomatis dikumpulkan.',
-      confirmButtonText: 'Lihat Hasil',
+      title: 'Waktu habis',
+      text: 'Ujian akan dikumpulkan otomatis.',
+      confirmButtonText: 'Lihat hasil',
       allowOutsideClick: false,
       allowEscapeKey: false,
-    }).then(() => {
-      this._finish();
+    }).then(() => this.finish('expired'));
+  },
+
+  attemptFinish() {
+    if (this.finishing) return;
+    const answered = Object.keys(this.answers).length;
+    const unanswered = this.questions.length - answered;
+    Swal.fire({
+      icon: unanswered ? 'warning' : 'question',
+      title: 'Kumpulkan ujian?',
+      html: `<strong>${answered}</strong> soal dijawab dan <strong>${unanswered}</strong> soal belum dijawab.`,
+      showCancelButton: true,
+      confirmButtonText: 'Ya, kumpulkan',
+      cancelButtonText: 'Kembali',
+      allowOutsideClick: false,
+    }).then(result => {
+      if (result.isConfirmed) this.finish('submitted');
     });
   },
 
-  /* ────────────────────────────────────────
-     NAVIGATION
-  ──────────────────────────────────────── */
+  finish(status) {
+    if (this.finishing) return;
+    this.finishing = true;
+    this._stopTimer();
+    this.status = status;
+    const elapsed = Math.min(this.durationMinutes * 60, Math.max(0, Math.floor((Date.now() - this.startTime) / 1000)));
+    let correct = 0;
+    this.questions.forEach((question, index) => {
+      if (this.answers[index] === question.jawaban) correct++;
+    });
+    const wrong = this.questions.filter((question, index) =>
+      this.answers[index] !== undefined && this.answers[index] !== question.jawaban
+    ).length;
+    const empty = this.questions.length - correct - wrong;
+    const score = Math.round(correct / this.questions.length * 100);
+    const result = { correct, wrong, empty, score, elapsed, submittedAt: Date.now(), status };
+
+    const session = this._getSessionSnapshot();
+    session.status = status;
+    session.submittedAt = result.submittedAt;
+    session.result = result;
+    Storage.saveSession(session);
+    App.showResult(result);
+  },
+
+  _getSessionSnapshot() {
+    const existing = Storage.getSession();
+    return {
+      id: existing?.id || `cbt-${this.startTime}`,
+      fileName: this.fileName,
+      questions: this.questions,
+      answers: this.answers,
+      currentIndex: this.currentIndex,
+      durationMinutes: this.durationMinutes,
+      startTime: this.startTime,
+      deadline: this.deadline,
+      status: this.status,
+      settings: this.settings,
+    };
+  },
+
+  selectAnswer(key) {
+    if (this.finishing) return;
+    this.answers[this.currentIndex] = key;
+    const session = this._getSessionSnapshot();
+    session.status = 'in_progress';
+    session.answers = this.answers;
+    if (!Storage.saveSession(session)) App.notifyStorageFailure();
+    this._renderOptions();
+    this._updateProgress();
+  },
 
   goTo(index) {
     if (index < 0 || index >= this.questions.length) return;
     this.currentIndex = index;
-    Storage.saveCurrent(index);
+    const session = this._getSessionSnapshot();
+    session.status = 'in_progress';
+    Storage.saveSession(session);
     this._renderQuestion();
-    this._updateNavButtons();
-    this._scrollActiveNav();
   },
 
   prev() { this.goTo(this.currentIndex - 1); },
   next() { this.goTo(this.currentIndex + 1); },
 
-  /* ────────────────────────────────────────
-     ANSWER
-  ──────────────────────────────────────── */
-
-  selectAnswer(key) {
-    if (this.isFinished) return;
-    this.answers[this.currentIndex] = key;
-    Storage.saveAnswer(this.currentIndex, key);
-    this._renderOptions();
-    this._updateNavGrid();
-    this._updateProgress();
-    this._updateNavSummary();
-  },
-
-  /* ────────────────────────────────────────
-     FINISH
-  ──────────────────────────────────────── */
-
-  attemptFinish() {
-    const answered = Object.keys(this.answers).length;
-    const total = this.questions.length;
-    const unanswered = total - answered;
-
-    const msg = unanswered > 0
-      ? `Masih ada <strong>${unanswered}</strong> soal yang belum dijawab.<br>Yakin ingin mengumpulkan?`
-      : 'Semua soal telah dijawab. Yakin ingin mengumpulkan ujian?';
-
-    Swal.fire({
-      icon: unanswered > 0 ? 'warning' : 'question',
-      title: 'Kumpulkan Ujian?',
-      html: msg,
-      showCancelButton: true,
-      confirmButtonText: '✅ Ya, Kumpulkan',
-      cancelButtonText: '↩ Kembali',
-      allowOutsideClick: false,
-    }).then(res => {
-      if (res.isConfirmed) {
-        this._stopTimer();
-        this.endTime = Date.now();
-        this._finish();
-      }
-    });
-  },
-
-  _finish() {
-    this.isFinished = true;
-    this._stopTimer();
-    const elapsed = this.endTime
-      ? Math.floor((this.endTime - this.startTime) / 1000)
-      : this.totalSeconds - this.secondsLeft;
-
-    Result.show(this.questions, this.answers, this.sessionData, elapsed);
-    Storage.clearSession();
-  },
-
-  /* ────────────────────────────────────────
-     RENDERING
-  ──────────────────────────────────────── */
-
   _render() {
-    // Header info
-    const el = document.getElementById('quiz-peserta-name');
-    if (el) el.textContent = this.sessionData?.name || '';
-
-    this._buildNavGrid();
+    this._buildNav();
     this._renderQuestion();
-    this._updateProgress();
-    this._updateNavSummary();
   },
 
-  _buildNavGrid() {
+  _buildNav() {
     const grid = document.getElementById('nav-grid');
     if (!grid) return;
     grid.innerHTML = '';
-    this.questions.forEach((_, i) => {
-      const btn = document.createElement('button');
-      btn.className = 'nav-btn';
-      btn.textContent = i + 1;
-      btn.title = `Soal ${i + 1}`;
-      btn.addEventListener('click', () => this.goTo(i));
-      btn.id = `nav-btn-${i}`;
-      grid.appendChild(btn);
+    this.questions.forEach((_, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'nav-button';
+      button.textContent = index + 1;
+      button.addEventListener('click', () => {
+        this.goTo(index);
+        this._closeNav();
+      });
+      grid.appendChild(button);
     });
-    this._updateNavGrid();
-  },
-
-  _updateNavGrid() {
-    this.questions.forEach((_, i) => {
-      const btn = document.getElementById(`nav-btn-${i}`);
-      if (!btn) return;
-      btn.className = 'nav-btn';
-      if (this.answers[i] !== undefined) btn.classList.add('answered');
-      if (i === this.currentIndex) btn.classList.add('active');
-    });
-  },
-
-  _scrollActiveNav() {
-    const btn = document.getElementById(`nav-btn-${this.currentIndex}`);
-    if (btn) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    this._updateProgress();
   },
 
   _renderQuestion() {
-    const q = this.questions[this.currentIndex];
-    if (!q) return;
-
-    // Number badge
-    const numEl = document.getElementById('q-number');
-    if (numEl) numEl.textContent = `Soal ${this.currentIndex + 1} dari ${this.questions.length}`;
-
-    // Question text
-    const textEl = document.getElementById('q-text');
-    if (textEl) textEl.textContent = q.soal;
-
+    const question = this.questions[this.currentIndex];
+    if (!question) return;
+    document.getElementById('q-number').textContent = `Soal ${this.currentIndex + 1} dari ${this.questions.length}`;
+    const text = document.getElementById('q-text');
+    text.textContent = question.soal;
     this._renderOptions();
-    this._updateNavButtons();
-    this._updateNavGrid();
+    document.getElementById('btn-prev').disabled = this.currentIndex === 0;
+    const isLast = this.currentIndex === this.questions.length - 1;
+    document.getElementById('btn-next').hidden = isLast;
+    document.getElementById('submit-exam').hidden = !isLast;
+    this._updateProgress();
   },
 
   _renderOptions() {
-    const q = this.questions[this.currentIndex];
-    if (!q) return;
-    const selected = this.answers[this.currentIndex];
     const container = document.getElementById('q-options');
-    if (!container) return;
-
     container.innerHTML = '';
+    const question = this.questions[this.currentIndex];
+    const selected = this.answers[this.currentIndex];
     ['A', 'B', 'C', 'D'].forEach(key => {
-      const item = document.createElement('div');
-      item.className = 'option-item' + (selected === key ? ' selected' : '');
-      item.innerHTML = `
-        <div class="option-key">${key}</div>
-        <div class="option-text">${this._escapeHtml(q.options[key])}</div>
-      `;
-      item.addEventListener('click', () => this.selectAnswer(key));
-      container.appendChild(item);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `option-button${selected === key ? ' selected' : ''}`;
+      button.setAttribute('aria-pressed', selected === key ? 'true' : 'false');
+
+      const keyElement = document.createElement('span');
+      keyElement.className = 'option-key';
+      keyElement.textContent = key;
+      const textElement = document.createElement('span');
+      textElement.className = 'option-text';
+      textElement.textContent = question.options[key];
+      button.append(keyElement, textElement);
+      button.addEventListener('click', () => this.selectAnswer(key));
+      container.appendChild(button);
     });
   },
 
-  _updateNavButtons() {
-    const prevBtn = document.getElementById('btn-prev');
-    const nextBtn = document.getElementById('btn-next');
-    if (prevBtn) prevBtn.disabled = this.currentIndex === 0;
-    if (nextBtn) nextBtn.disabled = this.currentIndex === this.questions.length - 1;
-  },
-
   _updateProgress() {
-    const total = this.questions.length;
-    const answered = Object.keys(this.answers).length;
-    const pct = total > 0 ? (answered / total) * 100 : 0;
-    const bar = document.getElementById('progress-fill');
-    if (bar) bar.style.width = pct + '%';
-    const pctEl = document.getElementById('progress-pct');
-    if (pctEl) pctEl.textContent = `${answered}/${total}`;
+    const answered = Object.keys(this.answers).filter(key => this.answers[key] !== undefined).length;
+    document.getElementById('nav-answered').textContent = answered;
+    document.getElementById('nav-total').textContent = this.questions.length;
+    document.getElementById('progress-fill').style.width = `${this.questions.length ? answered / this.questions.length * 100 : 0}%`;
+    document.querySelectorAll('.nav-button').forEach((button, index) => {
+      button.classList.toggle('answered', this.answers[index] !== undefined);
+      button.classList.toggle('active', index === this.currentIndex);
+    });
   },
 
-  _updateNavSummary() {
-    const total = this.questions.length;
-    const answered = Object.keys(this.answers).length;
-    const el = document.getElementById('nav-answered-count');
-    if (el) el.textContent = answered;
-    const el2 = document.getElementById('nav-total-count');
-    if (el2) el2.textContent = total;
-  },
-
-  _escapeHtml(str) {
-    if (typeof str !== 'string') return '';
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  _closeNav() {
+    document.getElementById('nav-panel').classList.remove('open');
+    document.getElementById('nav-backdrop').classList.remove('open');
   },
 };

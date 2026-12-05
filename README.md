@@ -1,94 +1,83 @@
-# 📚 Sistem CBT Informatika
-### Computer Based Test - Ujian Berbasis Komputer untuk SMP
+# CBT - Ujian Mandiri
 
----
+## Deskripsi
 
-## 🚀 Cara Menjalankan
+Aplikasi CBT statis untuk latihan mandiri. Pengguna mengunggah soal Excel, mengatur durasi dan randomisasi, mengerjakan ujian, kemudian melihat hasil dan review jawaban.
 
-1. **Ekstrak** folder ini ke lokasi mana saja
-2. **Buka** file `index.html` di browser (Chrome, Firefox, Edge)
-3. **Tidak perlu** server, PHP, MySQL, atau instalasi apapun
+## Cara menjalankan
 
-> ⚠️ Beberapa fitur (seperti Google Fonts) memerlukan koneksi internet saat pertama kali. Setelah itu bisa offline.
+Jalankan direktori project menggunakan server statis lokal, misalnya VS Code Live Server, kemudian buka alamat server tersebut.
 
----
+## Format Excel
 
-## 📋 Format File Excel (Soal)
+| Kolom | Isi |
+|---|---|
+| A | Pertanyaan |
+| B | Pilihan A |
+| C | Pilihan B |
+| D | Pilihan C |
+| E | Pilihan D |
+| F | Kunci Jawaban |
+| G | Pembahasan |
 
-File Excel harus memiliki kolom berikut:
+Kolom A sampai F wajib diisi. Kolom G bersifat opsional. Kunci jawaban hanya A, B, C, atau D. Jumlah soal minimum 1 dan maksimum 200.
 
-| No | Soal | A | B | C | D | Jawaban | Pembahasan |
-|----|------|---|---|---|---|---------|------------|
-| 1  | Apa kepanjangan CPU? | Central Processing Unit | Computer Program Unit | ... | ... | A | Penjelasan... |
+Template dapat diunduh langsung dari halaman utama melalui tombol **Unduh template Excel**.
 
-### Aturan:
-- **Kolom wajib**: No, Soal, A, B, C, D, Jawaban, Pembahasan
-- **Kolom Jawaban**: isi dengan huruf kapital A, B, C, atau D
-- **Jumlah soal**: 1–200 soal
-- **Format file**: `.xlsx`
+## Fitur
 
----
+- Unggah Excel melalui pemilih file atau drag-and-drop.
+- Validasi format, ukuran file, kunci jawaban, dan baris soal.
+- Konfigurasi durasi 15-120 menit.
+- Randomisasi soal dan pilihan jawaban.
+- Timer berbasis deadline yang akurat saat refresh atau tab ditangguhkan.
+- Navigasi soal dan indikator progres.
+- Penyimpanan sesi dan jawaban menggunakan localStorage.
+- Konfirmasi submit manual dan submit otomatis saat waktu habis.
+- Ringkasan hasil, Chart.js, review jawaban, dan pembahasan.
+- Export Excel dan cetak/Save as PDF.
+- Ulangi ujian, kembali ke halaman utama, light/dark mode.
 
-## ✨ Fitur Lengkap
+## Penyimpanan sesi
 
-| Fitur | Keterangan |
-|-------|------------|
-| 📂 Drag & Drop | Upload file Excel dengan drag & drop |
-| 🔀 Acak Soal | Urutan soal diacak otomatis |
-| 🔀 Acak Jawaban | Pilihan A/B/C/D diacak |
-| ⏱ Timer 60 Menit | Countdown otomatis, auto-submit saat habis |
-| 💾 Auto-Save | Jawaban tersimpan, aman dari refresh |
-| 📊 Grafik Hasil | Donut chart benar vs salah |
-| 📖 Pembahasan | Review soal + jawaban + pembahasan |
-| 📄 Export PDF | Cetak hasil ujian |
-| 📊 Export Excel | Simpan hasil ke file Excel |
-| 🌙 Dark Mode | Tampilan gelap/terang, tersimpan otomatis |
-| 📱 Mobile Friendly | Responsif di HP maupun laptop |
+Aplikasi menyimpan satu sesi aktif pada localStorage dengan kunci `cbt_session_v2`. Sesi memuat soal, jawaban, urutan soal, urutan pilihan, waktu mulai, deadline, konfigurasi, dan status.
 
----
+Status sesi: `ready`, `in_progress`, `submitted`, dan `expired`.
 
-## 🗂 Struktur Project
+Sesi submitted atau expired tidak di-resume sebagai ujian baru. Jika penyimpanan penuh atau tidak tersedia, aplikasi memberi peringatan.
 
-```
-/cbt-system/
-├── index.html                  ← Halaman utama
-├── README.md                   ← Dokumentasi ini
-├── contoh_soal_informatika.xlsx ← Contoh file soal
-└── assets/
-    ├── css/
-    │   └── style.css           ← Stylesheet utama
-    ├── js/
-    │   ├── app.js              ← Controller utama
-    │   ├── quiz.js             ← Engine ujian
-    │   ├── excel-reader.js     ← Parser Excel
-    │   └── storage.js          ← LocalStorage manager
-    └── libs/
-        ├── xlsx.full.min.js    ← SheetJS
-        ├── sweetalert2.min.js  ← SweetAlert2
-        ├── sweetalert2.min.css ← SweetAlert2 styles
-        └── chart.min.js        ← Chart.js
+## Struktur project
+
+```text
+index.html
+manifest.json
+assets/
+  css/style.css
+  js/app.js
+  js/quiz.js
+  js/storage.js
+  js/excel-reader.js
+  libs/
+    chart.min.js
+    sweetalert2.min.css
+    sweetalert2.min.js
+    xlsx.full.min.js
+README.md
 ```
 
----
+## Teknologi
 
-## 🎯 Sistem Penilaian
+- HTML5
+- CSS3
+- Vanilla JavaScript
+- SheetJS
+- SweetAlert2
+- Chart.js
 
+Tidak ada backend, database server, framework frontend, atau login.
+
+## Penilaian
+
+```text
+Nilai = jumlah jawaban benar / total soal x 100
 ```
-Skor = (Jumlah Benar ÷ Total Soal) × 100
-Lulus  : Nilai ≥ 75
-Tidak Lulus : Nilai < 75
-```
-
----
-
-## 🛠 Teknologi
-
-- **HTML5** + **CSS3** + **JavaScript (Vanilla)**
-- **SheetJS** – Membaca file Excel
-- **SweetAlert2** – Dialog/notifikasi premium
-- **Chart.js** – Grafik hasil ujian
-- **Google Fonts** – Plus Jakarta Sans + JetBrains Mono
-
----
-
-© 2024 Sistem CBT Informatika
